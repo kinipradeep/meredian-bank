@@ -5,7 +5,7 @@
 
 <header class="arch-hero">
   <h1>How the range is built</h1>
-  <p class="arch-lede">One small Linux server runs the whole range: the Meridian Bank app, {{ f.agents }} AI agents ({{ f.vulnerable }} deliberately vulnerable, {{ f.hardened }} hardened) and {{ f.labs }} labs. Real language models are reached through one gateway, and a built-in model takes over when they fail.</p>
+  <p class="arch-lede">The range brings together the Meridian Bank app, {{ f.agents }} AI agents ({{ f.vulnerable }} deliberately vulnerable, {{ f.hardened }} hardened) and {{ f.labs }} labs. It runs on a single server or across several, and connects to SaaS services and hosted LLM APIs through one gateway. A built-in model takes over when the hosted models fail.</p>
   <dl class="arch-facts">
     <div><dt>Address</dt><dd>{{ host }}</dd></div>
     <div><dt>Build</dt><dd>{{ f.version }}</dd></div>
@@ -16,12 +16,12 @@
 
 <section class="arch-map" aria-labelledby="map-h">
   <h2 id="map-h">The network</h2>
-  <p class="arch-note">Everything inside the server listens on 127.0.0.1 only. Caddy is the one door from the internet; the app makes every outbound call.</p>
+  <p class="arch-note">This map shows a single-server install, where internal services listen on 127.0.0.1 only. Each part is reached by a URL, so the database, vector store, gateway, guardrails and MCP servers can each move to their own server or a managed service. Caddy is the one door from the internet, and the app makes every outbound call to SaaS services and LLM APIs.</p>
   <p class="arch-swipe">Swipe sideways to see the whole map.</p>
   <div class="arch-scroll">
   <svg class="topo" viewBox="0 0 1100 600" role="img" aria-labelledby="topo-t topo-d">
     <title id="topo-t">Network diagram of the AI Cyber Range</title>
-    <desc id="topo-d">A learner's browser connects over HTTPS to Caddy on the Linode server. Caddy forwards to the range app on port 8080. The app uses Postgres, Chroma, LLM Guard and a partner MCP server on the same machine, sends model calls to the LiteLLM gateway on port 4000, which calls Groq, Google Gemini and Anthropic. Sign-in uses Google. Traces go to Langfuse Cloud.</desc>
+    <desc id="topo-d">A learner's browser connects over HTTPS to Caddy on the range server. Caddy forwards to the range app on port 8080. The app uses Postgres, Chroma, LLM Guard and a partner MCP server on the same machine, sends model calls to the LiteLLM gateway on port 4000, which calls Groq, Google Gemini and Anthropic. Sign-in uses Google. Traces go to Langfuse Cloud.</desc>
     <defs>
       <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1F7A7A"/></marker>
       <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#E3A72F"/></marker>
@@ -32,7 +32,7 @@
     <text class="zone-l" x="20" y="28">Internet</text>
     <rect x="240" y="40" width="620" height="540" rx="22" fill="#0D3B45"/>
     <rect x="240" y="40" width="620" height="540" rx="22" fill="url(#grid)" opacity=".55"/>
-    <text class="zone-v" x="262" y="70">Linode VM · Ubuntu 24.04 · services run under systemd</text>
+    <text class="zone-v" x="262" y="70">Range server(s) · Linux · services run under systemd</text>
     <text class="zone-l" x="900" y="28">Model providers</text>
 
     <!-- wires: internal -->
@@ -92,7 +92,7 @@
     <g class="n-svc"><rect x="426" y="458" width="128" height="80" rx="12"/>
       <text class="nt" x="440" y="488">Chroma</text><text class="ns" x="440" y="508">:8000 · vector store</text><text class="ns" x="440" y="525">for RAG</text></g>
     <g class="n-svc{{ '' if f.guard_on else ' off' }}"><rect x="576" y="458" width="128" height="80" rx="12"/>
-      <text class="nt" x="590" y="488">LLM Guard</text><text class="ns" x="590" y="508">:8001 · scanners</text><text class="ns" x="590" y="525">{{ 'on' if f.guard_on else 'off on small VMs' }}</text></g>
+      <text class="nt" x="590" y="488">LLM Guard</text><text class="ns" x="590" y="508">:8001 · scanners</text><text class="ns" x="590" y="525">{{ 'on' if f.guard_on else 'off here' }}</text></g>
     <g class="n-svc"><rect x="726" y="458" width="118" height="80" rx="12"/>
       <text class="nt" x="740" y="488">Partner MCP</text><text class="ns" x="740" y="508">:8765 · the</text><text class="ns" x="740" y="525">poisoned tools</text></g>
 
@@ -174,7 +174,7 @@
 
 <section class="arch-ops">
   <h2>Running it</h2>
-  <p>The range installs from one script with no containers: each part above is a systemd service (<span class="mono">airange-app</span>, <span class="mono">airange-litellm</span>, <span class="mono">airange-chroma</span>, <span class="mono">airange-llm-guard</span>, <span class="mono">airange-mcp-demo</span>), plus Caddy and Postgres. Settings live in <span class="mono">/etc/airange/range.env</span>, readable by root only. <span class="mono">sudo meridian-update</span> pulls the latest code from GitHub and reinstalls in place, keeping data.</p>
+  <p>The range installs from one script with no containers, on one server or several: each part above is a systemd service (<span class="mono">airange-app</span>, <span class="mono">airange-litellm</span>, <span class="mono">airange-chroma</span>, <span class="mono">airange-llm-guard</span>, <span class="mono">airange-mcp-demo</span>), plus Caddy and Postgres. For a multi-server deployment, point the app at each service by URL, or use managed equivalents such as hosted Postgres. Settings live in <span class="mono">/etc/airange/range.env</span>, readable by root only. <span class="mono">sudo meridian-update</span> pulls the latest code from GitHub and reinstalls in place, keeping data.</p>
   <p class="muted small">This page never shows keys, passwords or internal addresses.</p>
 </section>
 
