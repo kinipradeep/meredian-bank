@@ -324,3 +324,15 @@ details.devlogin form { display:grid; gap:10px; margin-top:10px; } details.devlo
   .arch-map{padding:16px 12px 10px}.arch-facts div{border-right:0}}
 .arch-swipe{display:none;font-size:13px;color:var(--muted);margin:0 0 6px}
 @media (max-width:780px){.arch-swipe{display:block}}
+.why-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 36px}
+.why-grid p{margin:8px 0;max-width:62ch;line-height:1.55}.why-grid b{color:var(--petrol)}
+.comp-group{font-size:17px;color:var(--teal);margin:26px 0 4px;padding-bottom:6px;border-bottom:2px solid var(--petrol)}
+.comp-list{list-style:none;margin:0;padding:0}
+.comp{display:grid;grid-template-columns:230px 1fr 250px;gap:6px 26px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.comp-name b{display:block;font-size:16.5px;color:var(--ink)}
+.comp-ver{display:inline-block;font-size:12.5px;color:var(--petrol);background:var(--mist);border:1px solid var(--line);border-radius:6px;padding:0 7px;margin:4px 6px 0 0}
+.comp-lic{display:inline-block;font-size:12.5px;color:var(--muted)}
+.comp-body p{margin:0 0 4px;line-height:1.5;max-width:68ch}.comp-what{font-weight:600}
+.comp-link{font-size:13.5px;word-break:break-all;color:var(--teal)}
+@media (max-width:900px){.why-grid{grid-template-columns:1fr}.comp{grid-template-columns:1fr;gap:4px}}
+.comp-links{display:flex;flex-direction:column;gap:4px}

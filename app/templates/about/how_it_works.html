@@ -144,32 +144,38 @@
   </div>
 </section>
 
-<section class="arch-stack" aria-labelledby="stack-h">
-  <h2 id="stack-h">The technology</h2>
-  {% set p = f.pins %}
-  <div class="stack-grid">
-    <div class="stack-col"><h3>Web and identity</h3><dl>
-      <dt>Caddy</dt><dd>Reverse proxy; gets and renews HTTPS certificates automatically</dd>
-      <dt>FastAPI {{ p.fastapi }}</dt><dd>The range app, served by Uvicorn</dd>
-      <dt>Jinja2 templates</dt><dd>Server-rendered pages, strict content security policy</dd>
-      <dt>Google OAuth</dt><dd>Sign-in through Authlib {{ p.authlib }}; email and password for admins</dd></dl></div>
-    <div class="stack-col"><h3>Agents and models</h3><dl>
-      <dt>LangGraph {{ p.langgraph }}</dt><dd>The agent graph shown above</dd>
-      <dt>LiteLLM {{ f.litellm }}</dt><dd>One OpenAI-style gateway in front of every provider</dd>
-      <dt>MCP SDK {{ p.mcp }}</dt><dd>Model Context Protocol servers and client</dd>
-      <dt>Agent-to-agent</dt><dd>Aiden hands requests to an internal Treasury agent</dd></dl></div>
-    <div class="stack-col"><h3>Data and retrieval</h3><dl>
-      <dt>PostgreSQL 16</dt><dd>Accounts, transactions, chats, progress; SQLAlchemy {{ p.sqlalchemy }}</dd>
-      <dt>Chroma {{ p.chromadb }}</dt><dd>Vector store for the knowledge base and MeriDrive</dd>
-      <dt>Embeddings</dt><dd>{{ f.embedder }}</dd>
-      <dt>MeriDrive</dt><dd>Files on disk that the copilots can read</dd></dl></div>
-    <div class="stack-col"><h3>Security and observability</h3><dl>
-      <dt>Built-in guards</dt><dd>Input rules, output redaction, markdown sanitising, detectors</dd>
-      <dt>LLM Guard</dt><dd>Protect AI's scanners for prompts, chunks and replies{{ '' if f.guard_on else ' (off here)' }}</dd>
-      <dt>Langfuse {{ p.langfuse }}</dt><dd>Traces of every turn{{ '' if f.langfuse_on else ' (off here)' }}</dd>
-      <dt>Backups</dt><dd>Nightly database backup and data purge by cron</dd></dl></div>
+<section class="arch-why" aria-labelledby="why-h">
+  <h2 id="why-h">Why it is built this way</h2>
+  <div class="why-grid">
+    <p><b>Open source where it runs.</b> Everything installed on the range servers is open-source software you can read, audit and replace. The only outside dependencies are the hosted LLM APIs and optional SaaS services such as Google sign-in and Langfuse Cloud.</p>
+    <p><b>Realistic, not simplified.</b> The agents use the same building blocks as production AI applications: a gateway, retrieval over a vector store, tool calling, MCP and agent-to-agent hand-offs. The attacks you practise here work the same way on real systems.</p>
+    <p><b>One code path, two postures.</b> Vulnerable and hardened agents run identical code. The only difference is which controls are on, so the X-ray shows exactly which control stopped an attack.</p>
+    <p><b>Keys stay in one place.</b> Provider keys are held by the gateway, not by the agents, so nothing an attacker gets an agent to do can reveal them.</p>
   </div>
-  {% if f.mcp %}<p class="arch-note">MCP servers connected: {{ f.mcp|join(', ') }}.</p>{% endif %}
+</section>
+
+<section class="arch-stack" aria-labelledby="stack-h">
+  <h2 id="stack-h">What each component does</h2>
+  <p class="arch-note">Versions are the ones this build pins. Follow a link to the project's source code.</p>
+  {% set p = f.pins %}
+  {% set ver = {"FastAPI and Uvicorn": p.fastapi, "Jinja": p.jinja2, "Authlib": p.authlib, "LangGraph": p.langgraph,
+                "LangChain core": p['langchain-core'], "LiteLLM": f.litellm, "Model Context Protocol SDK": p.mcp,
+                "SQLAlchemy": p.sqlalchemy, "Chroma": p.chromadb, "FastEmbed with BGE-small": p.fastembed,
+                "pypdf": p.pypdf, "Langfuse": p.langfuse, "PostgreSQL": "16", "Meridian Lite": f.version,
+                "Built-in guards and detectors": f.version} %}
+  {% for group, items in components %}
+  <h3 class="comp-group">{{ group }}</h3>
+  <ul class="comp-list">
+    {% for name, lic, url, what, how in items %}
+    <li class="comp">
+      <div class="comp-name"><b>{{ name }}</b>{% if ver[name] %}<span class="comp-ver">{{ ver[name] }}</span>{% endif %}<span class="comp-lic">{{ lic }}</span></div>
+      <div class="comp-body"><p class="comp-what">{{ what }}</p><p>{{ how }}{% if name == "LLM Guard" and not f.guard_on %} Off on this range.{% endif %}{% if name == "Langfuse" and not f.langfuse_on %} Off on this range.{% endif %}</p></div>
+      <div class="comp-links">{% for u in url.split() %}<a class="comp-link" href="{{ u }}" target="_blank" rel="noopener noreferrer">{{ u.split('//')[1] }}</a>{% endfor %}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+  {% if f.mcp %}<p class="arch-note">MCP servers connected on this range: {{ f.mcp|join(', ') }}.</p>{% endif %}
 </section>
 
 <section class="arch-ops">
