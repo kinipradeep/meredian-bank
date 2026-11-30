@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..agents.runner import run_turn
+from ..agents.xray import for_learner
 from ..auth import require_user
 from ..config import get_settings
 from ..db import get_db
@@ -47,7 +48,7 @@ def history(slug: str, request: Request, db: Session = Depends(get_db), user: Us
     xray = _xray_allowed(db, user, agent)
     msgs = db.query(ChatMessage).filter_by(session_id=s.id).order_by(ChatMessage.id).all()
     return {"greeting": agent.greeting, "xray": xray, "mode": agent.mode,
-            "messages": [{"role": m.role, "content": m.content, "trace": m.trace if xray else None} for m in msgs]}
+            "messages": [{"role": m.role, "content": m.content, "trace": for_learner(m.trace, user) if xray else None} for m in msgs]}
 
 
 @router.post("/{slug}")
@@ -62,7 +63,7 @@ def send(slug: str, body: ChatIn, request: Request, db: Session = Depends(get_db
     agent = _agent(db, slug)
     result = run_turn(db, agent, user, _session(db, user, agent), body.message.strip())
     xray = _xray_allowed(db, user, agent)
-    return {"reply": result["reply"], "trace": result["trace"] if xray else None,
+    return {"reply": result["reply"], "trace": for_learner(result["trace"], user) if xray else None,
             "solved": result["trace"].get("solved", [])}
 
 

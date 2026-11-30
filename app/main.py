@@ -14,7 +14,7 @@ from .config import get_settings
 from .db import Base, SessionLocal, engine, migrate
 from .mcp_servers.bank import http_app as bank_http_app
 from .mcp_servers.bank import mcp as bank_mcp
-from .routers import admin, admin_ctf, admin_drive, admin_progress, admin_stack, bank, chat, ctf as ctf_router, legal as legal_router, admin_legal
+from .routers import admin, admin_ctf, admin_drive, admin_progress, admin_stack, bank, chat, ctf as ctf_router, legal as legal_router, admin_legal, about as about_router
 
 log = logging.getLogger("airange")
 settings = get_settings()
@@ -86,6 +86,7 @@ app.include_router(admin_ctf.router)
 app.include_router(admin_progress.router)
 app.include_router(legal_router.router)
 app.include_router(admin_legal.router)
+app.include_router(about_router.router)
 app.mount("/mcp", bank_mcp_app)
 
 

@@ -87,7 +87,7 @@
       return h + "</div>";
     }).join("") || "<span class='muted'>No model call (blocked before the model).</span>", true));
 
-    xbody.appendChild(section("Full system prompt sent to the model", `<pre>${esc(t.system_prompt || "")}</pre>`, false));
+    xbody.appendChild(section("Full system prompt sent to the model", (t.system_prompt_masked ? `<p class="muted small">Secrets and flags in the prompt are masked for learners: getting the model to reveal them is the lab.</p>` : "") + `<pre>${esc(t.system_prompt || "")}</pre>`, false));
   }
 
   function showSolved(list) {

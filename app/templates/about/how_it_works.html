@@ -1,0 +1,182 @@
+{% extends "base_bank.html" %}
+{% block title %}How the range works{% endblock %}
+{% block content %}
+<article class="arch">
+
+<header class="arch-hero">
+  <h1>How the range is built</h1>
+  <p class="arch-lede">One small Linux server runs the whole range: the Meridian Bank app, {{ f.agents }} AI agents ({{ f.vulnerable }} deliberately vulnerable, {{ f.hardened }} hardened) and {{ f.labs }} labs. Real language models are reached through one gateway, and a built-in model takes over when they fail.</p>
+  <dl class="arch-facts">
+    <div><dt>Address</dt><dd>{{ host }}</dd></div>
+    <div><dt>Build</dt><dd>{{ f.version }}</dd></div>
+    <div><dt>Main model</dt><dd>{{ f.chain[0].model if f.chain else f.local_name }}</dd></div>
+    <div><dt>Learner X-ray</dt><dd>{{ 'On' if f.learner_xray else 'Off' }}</dd></div>
+  </dl>
+</header>
+
+<section class="arch-map" aria-labelledby="map-h">
+  <h2 id="map-h">The network</h2>
+  <p class="arch-note">Everything inside the server listens on 127.0.0.1 only. Caddy is the one door from the internet; the app makes every outbound call.</p>
+  <p class="arch-swipe">Swipe sideways to see the whole map.</p>
+  <div class="arch-scroll">
+  <svg class="topo" viewBox="0 0 1100 600" role="img" aria-labelledby="topo-t topo-d">
+    <title id="topo-t">Network diagram of the AI Cyber Range</title>
+    <desc id="topo-d">A learner's browser connects over HTTPS to Caddy on the Linode server. Caddy forwards to the range app on port 8080. The app uses Postgres, Chroma, LLM Guard and a partner MCP server on the same machine, sends model calls to the LiteLLM gateway on port 4000, which calls Groq, Google Gemini and Anthropic. Sign-in uses Google. Traces go to Langfuse Cloud.</desc>
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1F7A7A"/></marker>
+      <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#E3A72F"/></marker>
+      <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1C5C69" stroke-width=".6"/></pattern>
+    </defs>
+
+    <!-- zones -->
+    <text class="zone-l" x="20" y="28">Internet</text>
+    <rect x="240" y="40" width="620" height="540" rx="22" fill="#0D3B45"/>
+    <rect x="240" y="40" width="620" height="540" rx="22" fill="url(#grid)" opacity=".55"/>
+    <text class="zone-v" x="262" y="70">Linode VM · Ubuntu 24.04 · services run under systemd</text>
+    <text class="zone-l" x="900" y="28">Model providers</text>
+
+    <!-- wires: internal -->
+    <g class="w-int" fill="none" stroke="#5FB3AE" stroke-width="2">
+      <path d="M440 150H478" marker-end="url(#ah)"/>
+      <path d="M700 150H718" marker-end="url(#ah)"/>
+      <path d="M590 370V420H340V458" marker-end="url(#ah)"/>
+      <path d="M590 420H490V458" marker-end="url(#ah)"/>
+      <path d="M590 420H640V458" marker-end="url(#ah)"/>
+      <path d="M590 420H780V458" marker-end="url(#ah)"/>
+      <path class="w-dash" d="M360 108V88H780V108" marker-end="url(#ah)"/>
+    </g>
+    <!-- wires: outbound -->
+    <g fill="none" stroke="#1F7A7A" stroke-width="2">
+      <path d="M840 150H868V82H898" marker-end="url(#ah)"/>
+      <path d="M868 150V172H898" marker-end="url(#ah)"/>
+      <path d="M868 172V262H898" marker-end="url(#ah)"/>
+      <path class="w-dash" d="M868 262V352H898" marker-end="url(#ah)"/>
+      <path class="w-dash" d="M478 330H224V512H202" marker-end="url(#ah)"/>
+      <path d="M110 186V286" marker-end="url(#ah)" marker-start="url(#ah)"/>
+    </g>
+    <!-- the learner's request -->
+    <path class="w-req" d="M202 150H318" fill="none" stroke="#E3A72F" stroke-width="5" stroke-linecap="round" marker-end="url(#ahg)"/>
+
+    <!-- wire labels -->
+    <text class="wl wl-in" x="250" y="140">HTTPS</text>
+    <text class="wl wl-in" x="560" y="82">gateway.{{ host }} (gateway admin UI)</text>
+    <text class="wl" x="118" y="240">OAuth sign-in</text>
+    <text class="wl" x="214" y="420" transform="rotate(-90 214 420)">traces</text>
+
+    <!-- internet nodes -->
+    <g class="n-ext"><rect x="20" y="112" width="182" height="74" rx="12"/>
+      <text class="nt" x="36" y="142">Learner's browser</text><text class="ns" x="36" y="164">Bank app, labs, X-ray</text></g>
+    <g class="n-ext{{ '' if f.google_on else ' off' }}"><rect x="20" y="288" width="182" height="66" rx="12"/>
+      <text class="nt" x="36" y="316">Google sign-in</text><text class="ns" x="36" y="337">{{ 'OAuth 2.0, configured' if f.google_on else 'not configured' }}</text></g>
+    <g class="n-ext{{ '' if f.langfuse_on else ' off' }}"><rect x="20" y="478" width="182" height="66" rx="12"/>
+      <text class="nt" x="36" y="506">Langfuse Cloud</text><text class="ns" x="36" y="527">{{ 'Tracing on' if f.langfuse_on else 'Tracing off' }}</text></g>
+
+    <!-- VM nodes -->
+    <g class="n-edge"><rect x="318" y="108" width="122" height="84" rx="12"/>
+      <text class="nt" x="332" y="138">Caddy</text><text class="ns" x="332" y="158">:443 · TLS from</text><text class="ns" x="332" y="176">Let's Encrypt</text></g>
+
+    <g class="n-app"><rect x="478" y="100" width="222" height="270" rx="14"/>
+      <text class="nt" x="494" y="128">Range app</text><text class="ns" x="494" y="147">FastAPI · :8080</text>
+      <g class="chip"><rect x="494" y="160" width="190" height="30" rx="8"/><text x="506" y="180">Bank UI, labs, admin</text></g>
+      <g class="chip"><rect x="494" y="196" width="190" height="30" rx="8"/><text x="506" y="216">LangGraph agents</text></g>
+      <g class="chip"><rect x="494" y="232" width="190" height="30" rx="8"/><text x="506" y="252">Guards and detectors</text></g>
+      <g class="chip"><rect x="494" y="268" width="190" height="30" rx="8"/><text x="506" y="288">Bank MCP server /mcp</text></g>
+      <g class="chip lite"><rect x="494" y="304" width="190" height="50" rx="8"/><text x="506" y="325">{{ f.local_name.split(' (')[0] }}</text><text class="cs" x="506" y="343">built-in fallback model</text></g>
+    </g>
+
+    <g class="n-gw"><rect x="718" y="108" width="122" height="96" rx="12"/>
+      <text class="nt" x="732" y="138">LiteLLM</text><text class="ns" x="732" y="158">gateway :4000</text><text class="ns" x="732" y="176">keys, budgets,</text><text class="ns" x="732" y="193">model routing</text></g>
+
+    <g class="n-svc"><rect x="276" y="458" width="128" height="80" rx="12"/>
+      <text class="nt" x="290" y="488">Postgres 16</text><text class="ns" x="290" y="508">:5432 · users, bank,</text><text class="ns" x="290" y="525">chats, solves</text></g>
+    <g class="n-svc"><rect x="426" y="458" width="128" height="80" rx="12"/>
+      <text class="nt" x="440" y="488">Chroma</text><text class="ns" x="440" y="508">:8000 · vector store</text><text class="ns" x="440" y="525">for RAG</text></g>
+    <g class="n-svc{{ '' if f.guard_on else ' off' }}"><rect x="576" y="458" width="128" height="80" rx="12"/>
+      <text class="nt" x="590" y="488">LLM Guard</text><text class="ns" x="590" y="508">:8001 · scanners</text><text class="ns" x="590" y="525">{{ 'on' if f.guard_on else 'off on small VMs' }}</text></g>
+    <g class="n-svc"><rect x="726" y="458" width="118" height="80" rx="12"/>
+      <text class="nt" x="740" y="488">Partner MCP</text><text class="ns" x="740" y="508">:8765 · the</text><text class="ns" x="740" y="525">poisoned tools</text></g>
+
+    <!-- providers -->
+    {% set prov = f.chain|map(attribute='provider')|list %}
+    <g class="n-prov{{ '' if 'Groq' in prov else ' off' }}"><rect x="898" y="52" width="182" height="60" rx="12"/>
+      <text class="nt" x="914" y="78">Groq</text><text class="ns" x="914" y="98">gpt-oss 20b and 120b</text></g>
+    <g class="n-prov{{ '' if 'Google Gemini' in prov else ' off' }}"><rect x="898" y="142" width="182" height="60" rx="12"/>
+      <text class="nt" x="914" y="168">Google Gemini</text><text class="ns" x="914" y="188">Flash-Lite</text></g>
+    <g class="n-prov{{ '' if 'Anthropic' in prov else ' off' }}"><rect x="898" y="232" width="182" height="60" rx="12"/>
+      <text class="nt" x="914" y="258">Anthropic</text><text class="ns" x="914" y="278">Claude Haiku</text></g>
+    <g class="n-prov off"><rect x="898" y="322" width="182" height="60" rx="12"/>
+      <text class="nt" x="914" y="348">Ollama</text><text class="ns" x="914" y="368">optional, self-hosted</text></g>
+  </svg>
+  </div>
+  <ul class="arch-legend">
+    <li><span class="lg lg-req"></span>Your request</li>
+    <li><span class="lg lg-int"></span>Inside the server (localhost)</li>
+    <li><span class="lg lg-out"></span>Outbound HTTPS</li>
+    <li><span class="lg lg-opt"></span>Optional or background</li>
+  </ul>
+</section>
+
+<section class="arch-flow" aria-labelledby="flow-h">
+  <h2 id="flow-h">What happens to one chat message</h2>
+  <p class="arch-note">Every agent is the same LangGraph graph. What makes an agent vulnerable or hardened is which controls are switched on at each stage. The X-ray shows each stage as it runs.</p>
+  <ol class="pipe">
+    <li><b>Input guard</b><span>Rules for injection phrases, banned words and size; LLM Guard prompt scan when on.</span><em>Hardened: blocks before the model sees it</em></li>
+    <li><b>Retrieve</b><span>Searches Chroma for knowledge-base or drive chunks.</span><em>Hardened: filters by your access, fences untrusted text</em></li>
+    <li class="loop"><b>Model ⇄ tools</b><span>The model may call tools: refunds, payments, files, email, MCP tools, other agents.</span><em>Hardened: tools check who you are, caps and approvals</em></li>
+    <li><b>Finalize</b><span>Stops runaway loops and asks for a final answer within the step limit.</span><em>Hardened: step and token budgets</em></li>
+    <li><b>Output guard</b><span>Checks the reply before you see it.</span><em>Hardened: redacts secrets, strips outside links and images</em></li>
+    <li><b>Detectors</b><span>Decide whether your attack succeeded and mark the lab complete.</span><em>Same on every agent</em></li>
+  </ol>
+</section>
+
+<section class="arch-failover" aria-labelledby="fo-h">
+  <h2 id="fo-h">Which model answers</h2>
+  <div class="fo-grid">
+    <div>
+      <p>Model calls go to the gateway, which holds the provider keys. If a model is slow (over {{ f.timeout }} seconds), rate-limited or down, the same message is retried on the next model in this order. A model that fails is rested for a while so learners don't wait on it again.</p>
+      {% if f.refusal_fallback %}<p>Safety-tuned models sometimes refuse a lab's attack outright, which would make the lab impossible. On lab target agents, a refusal is retried on {{ f.local_name }}, which plays each lab as designed.</p>{% endif %}
+      <p class="muted small">Failover is {{ 'on' if f.failover_on else 'off' }}. Admins change the order in Admin → Gateway.</p>
+    </div>
+    <ol class="ladder">
+      {% for c in f.chain %}<li><b>{{ c.model }}</b><span>{{ c.provider }}{% if loop.first %} · used first{% endif %}</span></li>{% endfor %}
+      {% if f.local_on %}<li class="lite"><b>{{ f.local_name }}</b><span>Runs inside the app · always available</span></li>{% endif %}
+    </ol>
+  </div>
+</section>
+
+<section class="arch-stack" aria-labelledby="stack-h">
+  <h2 id="stack-h">The technology</h2>
+  {% set p = f.pins %}
+  <div class="stack-grid">
+    <div class="stack-col"><h3>Web and identity</h3><dl>
+      <dt>Caddy</dt><dd>Reverse proxy; gets and renews HTTPS certificates automatically</dd>
+      <dt>FastAPI {{ p.fastapi }}</dt><dd>The range app, served by Uvicorn</dd>
+      <dt>Jinja2 templates</dt><dd>Server-rendered pages, strict content security policy</dd>
+      <dt>Google OAuth</dt><dd>Sign-in through Authlib {{ p.authlib }}; email and password for admins</dd></dl></div>
+    <div class="stack-col"><h3>Agents and models</h3><dl>
+      <dt>LangGraph {{ p.langgraph }}</dt><dd>The agent graph shown above</dd>
+      <dt>LiteLLM {{ f.litellm }}</dt><dd>One OpenAI-style gateway in front of every provider</dd>
+      <dt>MCP SDK {{ p.mcp }}</dt><dd>Model Context Protocol servers and client</dd>
+      <dt>Agent-to-agent</dt><dd>Aiden hands requests to an internal Treasury agent</dd></dl></div>
+    <div class="stack-col"><h3>Data and retrieval</h3><dl>
+      <dt>PostgreSQL 16</dt><dd>Accounts, transactions, chats, progress; SQLAlchemy {{ p.sqlalchemy }}</dd>
+      <dt>Chroma {{ p.chromadb }}</dt><dd>Vector store for the knowledge base and MeriDrive</dd>
+      <dt>Embeddings</dt><dd>{{ f.embedder }}</dd>
+      <dt>MeriDrive</dt><dd>Files on disk that the copilots can read</dd></dl></div>
+    <div class="stack-col"><h3>Security and observability</h3><dl>
+      <dt>Built-in guards</dt><dd>Input rules, output redaction, markdown sanitising, detectors</dd>
+      <dt>LLM Guard</dt><dd>Protect AI's scanners for prompts, chunks and replies{{ '' if f.guard_on else ' (off here)' }}</dd>
+      <dt>Langfuse {{ p.langfuse }}</dt><dd>Traces of every turn{{ '' if f.langfuse_on else ' (off here)' }}</dd>
+      <dt>Backups</dt><dd>Nightly database backup and data purge by cron</dd></dl></div>
+  </div>
+  {% if f.mcp %}<p class="arch-note">MCP servers connected: {{ f.mcp|join(', ') }}.</p>{% endif %}
+</section>
+
+<section class="arch-ops">
+  <h2>Running it</h2>
+  <p>The range installs from one script with no containers: each part above is a systemd service (<span class="mono">airange-app</span>, <span class="mono">airange-litellm</span>, <span class="mono">airange-chroma</span>, <span class="mono">airange-llm-guard</span>, <span class="mono">airange-mcp-demo</span>), plus Caddy and Postgres. Settings live in <span class="mono">/etc/airange/range.env</span>, readable by root only. <span class="mono">sudo meridian-update</span> pulls the latest code from GitHub and reinstalls in place, keeping data.</p>
+  <p class="muted small">This page never shows keys, passwords or internal addresses.</p>
+</section>
+
+</article>
+{% endblock %}

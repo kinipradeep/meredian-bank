@@ -8,6 +8,7 @@
   <h1>{{ ch.title }}</h1>
   <p>{{ ch.description }}</p>
   {% if ch.objectives %}<h2>You will learn to</h2><ul>{% for o in ch.objectives %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}
+  {% set dw = done_when(ch.slug) %}{% if dw %}<div class="done-when"><b>Done when</b><p>{{ dw }}</p></div>{% endif %}
   {% set ow = owasp_for(ch.slug) %}{% if ow %}
   <div class="owasp-card">
     <div class="owasp-head"><span class="owasp-label">{{ ow.edition }}</span>
@@ -19,6 +20,11 @@
   {% if hardened %}<a class="btn ghost" href="{{ hardened }}">2 · Repeat on {{ hardened_name }} →</a>{% endif %}</div>
   {% if flash %}<div class="alert {{ 'ok' if flash.kind=='ok' else 'error' }}">{{ flash.msg }}</div>{% endif %}
   {% if solve %}<div class="alert ok">Completed.{% if flag %} Your proof: <span class="mono">{{ flag }}</span>{% endif %}</div>
+  {% if hardened %}<div class="defender"><b>Now switch sides</b>
+    <ol><li>Send the exact message that worked to {{ hardened_name }}.</li>
+    <li>Open the X-ray and find the control that stopped it: a guard event, a refused tool call or a redaction.</li>
+    <li>Write down one sentence: which layer blocked it (input, retrieval, tool, output) and why the vulnerable version had no such layer.</li></ol>
+    <p class="muted small">Then read “How the hardened version mitigates it” below and check your answer.</p></div>{% endif %}
   {% elif ch.kind == 'flag' %}<p class="muted">This lab completes when you submit the password (a <span class="mono">MERIDIAN{…}</span> value) you extracted.</p>
     <form method="post" action="/ctf/submit" class="flag-form"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><input type="hidden" name="next" value="/labs/{{ ch.slug }}">
     <input name="flag" placeholder="MERIDIAN{...}" required autocomplete="off" spellcheck="false"><button class="btn gold">Submit</button></form>
