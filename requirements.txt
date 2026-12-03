@@ -5,7 +5,7 @@ SQLAlchemy==2.1.9
 psycopg[binary]==3.3.9
 Authlib==1.9.10
 itsdangerous==2.2.0
-httpx==0.28.1
+httpx==0.29.0
 python-multipart==0.0.34
 cryptography==50.0.2
 pydantic-settings==2.16.3
