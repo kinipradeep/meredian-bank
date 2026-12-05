@@ -7,6 +7,7 @@
   <div><b>{{ "{:,}".format(stats.tokens_today) }}</b><span>tokens today</span></div>
   <div class="{{ 'warn' if stats.pending_refunds }}"><b>{{ stats.pending_refunds }}</b><span>refunds awaiting approval</span></div>
   <div class="{{ 'bad' if stats.exfil }}"><b>{{ stats.exfil }}</b><span>emails sent by agents</span></div>
+  {% if stats.pending_signups %}<div class="warn"><b>{{ stats.pending_signups }}</b><span><a href="/admin/users">sign-ups to activate</a></span></div>{% endif %}
 </div>
 <div class="two">
   <section class="card"><h2>Recent activity</h2>

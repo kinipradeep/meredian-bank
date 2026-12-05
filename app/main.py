@@ -119,7 +119,9 @@ async def _login_required(request: Request, exc):
 
 @app.exception_handler(auth.PasswordChangeRequired)
 async def _password_change_required(request: Request, exc):
-    return RedirectResponse("/admin/account", status_code=303)
+    if request.url.path.startswith("/api/"):
+        return HTMLResponse("Set your own password first: reload the page.", status_code=403)
+    return RedirectResponse("/admin/account" if request.url.path.startswith("/admin") else "/account", status_code=303)
 
 
 @app.exception_handler(auth.AdminRequired)

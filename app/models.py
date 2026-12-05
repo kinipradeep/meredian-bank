@@ -21,11 +21,12 @@ class User(Base):
     picture: Mapped[str] = mapped_column(String(500), default="")
     role: Mapped[str] = mapped_column(String(20), default="customer")   # customer | staff | hr | admin
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    pending_approval: Mapped[bool] = mapped_column(Boolean, default=False)  # self sign-up waiting for an admin
     customer_id: Mapped[str] = mapped_column(String(20), default="", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_login: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     mcp_token: Mapped[str] = mapped_column(String(80), default="", index=True)  # for the bank's MCP endpoint
-    password_hash: Mapped[str] = mapped_column(String(200), default="")  # only local admin accounts have one
+    password_hash: Mapped[str] = mapped_column(String(200), default="")  # local password (email sign-in); Google-only accounts have none
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)  # set for temporary passwords
     policies_version: Mapped[str] = mapped_column(String(40), default="")   # version of the policies accepted
     policies_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

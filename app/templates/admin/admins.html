@@ -5,7 +5,7 @@
 {% if new_pw %}<section class="card newpw"><h2>Temporary password for {{ new_pw.email }}</h2>
 <p>Shown <b>once</b>. Send it over a separate channel from the sign-in link. They must choose their own password at first sign-in.</p>
 <p class="mono big">{{ new_pw.pw }}</p>
-<p class="muted">Sign in at <span class="mono">{{ base_url }}/login</span> → Administrator sign-in.</p></section>{% endif %}
+<p class="muted">Sign in at <span class="mono">{{ base_url }}/login</span> → Sign in with email and password.</p></section>{% endif %}
 <div class="two">
 <section class="card"><h2>Current administrators ({{ admins|length }})</h2>
 <table><tr><th>Administrator</th><th>Sign-in</th><th>Last login</th><th></th></tr>

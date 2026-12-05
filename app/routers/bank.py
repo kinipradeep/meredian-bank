@@ -32,6 +32,8 @@ def _agents(db, surface: str | None = None):
 def home(request: Request, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
     if not user:
         return templates.TemplateResponse(request, "bank/landing.html", _ctx(request, db, None))
+    if user.must_change_password and request.session.get("pw_login"):   # temporary password: set their own first
+        return RedirectResponse("/admin/account" if user.is_admin else "/account", status_code=303)
     from ..legal import needs_acceptance
     if needs_acceptance(db, user):
         return RedirectResponse("/legal/accept?next=/", status_code=303)

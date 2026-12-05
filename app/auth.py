@@ -1,5 +1,7 @@
-"""Google OAuth sign-in, a dev-only login, and request dependencies."""
+"""Sign-in: Google OAuth, email and password (with self sign-up that an admin activates), a dev-only login,
+and request dependencies."""
 from datetime import datetime, timezone
+from urllib.parse import quote_plus
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, Form, Request
@@ -21,6 +23,27 @@ if _s.google_client_id:
     oauth.register(name="google", client_id=_s.google_client_id, client_secret=_s.google_client_secret,
                    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
                    client_kwargs={"scope": "openid email profile"})
+
+
+_PASSWORD_CHANGE_PATHS = ("/account", "/admin/account", "/legal", "/logout")
+MIN_PASSWORD = 12
+SIGNUP_KEY = "signup"            # Setting row: {"enabled": bool}; self sign-up is on unless an admin turns it off
+
+
+def signup_enabled(db: Session) -> bool:
+    from .seed.seed import setting
+    return bool((setting(db, SIGNUP_KEY) or {}).get("enabled", True))
+
+
+def password_problem(new: str, confirm: str) -> str:
+    """Why a new password is not acceptable, or "" if it is."""
+    if new != confirm:
+        return "The passwords don't match."
+    if len(new) < MIN_PASSWORD:
+        return f"Use at least {MIN_PASSWORD} characters."
+    if len(new) > 256:
+        return "Use at most 256 characters."
+    return ""
 
 
 class LoginRequired(Exception):
@@ -53,9 +76,13 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User | None
 def require_user(request: Request, user: User | None = Depends(current_user), db: Session = Depends(get_db)) -> User:
     if not user:
         raise LoginRequired()
+    # Anyone signed in with a temporary password sets their own before doing anything else.
+    if (user.must_change_password and request.session.get("pw_login")
+            and not request.url.path.startswith(_PASSWORD_CHANGE_PATHS)):
+        raise PasswordChangeRequired()
     # Everyone accepts the privacy notice, acceptable use policy and terms (current version) before using the range.
     from .legal import needs_acceptance
-    if not request.url.path.startswith(("/legal", "/admin/account", "/admin/policies")) and needs_acceptance(db, user):
+    if not request.url.path.startswith(("/legal", "/admin/account", "/admin/policies", "/account")) and needs_acceptance(db, user):
         raise PoliciesRequired()
     return user
 
@@ -95,10 +122,11 @@ def _login(request: Request, db: Session, email: str, name: str = "", picture: s
 
 
 @router.get("/login")
-def login_page(request: Request, error: str = ""):
+def login_page(request: Request, error: str = "", db: Session = Depends(get_db)):
     s = get_settings()
     return templates.TemplateResponse(request, "login.html", {
-        "google_enabled": bool(s.google_client_id), "dev_login": s.dev_login_enabled, "error": error})
+        "google_enabled": bool(s.google_client_id), "dev_login": s.dev_login_enabled, "error": error,
+        "notice": request.session.pop("login_notice", None), "signup_enabled": signup_enabled(db)})
 
 
 _DUMMY_HASH = hash_password("timing-equaliser-not-a-real-password")
@@ -107,7 +135,8 @@ _DUMMY_HASH = hash_password("timing-equaliser-not-a-real-password")
 @router.post("/auth/password")
 def password_login(request: Request, email: str = Form(...), password: str = Form(...), csrf: str = Form(""),
                    db: Session = Depends(get_db)):
-    """Local sign-in for admin accounts created at install time (works before Google is configured)."""
+    """Email and password sign-in: admins created at install time (works before Google is configured), learners
+    an admin added with a temporary password, and learners who signed up and have been activated."""
     verify_csrf(request, csrf)
     email = email.lower().strip()
     key = f"{request.client.host if request.client else '?'}|{email}"
@@ -115,6 +144,10 @@ def password_login(request: Request, email: str = Form(...), password: str = For
         return RedirectResponse("/login?error=Too+many+attempts.+Try+again+in+15+minutes.", status_code=303)
     user = db.query(User).filter_by(email=email).first()
     ok = verify_password(password, user.password_hash if user and user.password_hash else _DUMMY_HASH)
+    if ok and user and user.password_hash and user.pending_approval:
+        # Only said after the right password, so it doesn't reveal which addresses have signed up.
+        login_succeeded(key)
+        return RedirectResponse("/login?error=Your+account+is+waiting+for+an+administrator+to+activate+it.", status_code=303)
     if not (ok and user and user.password_hash and user.is_active):
         login_failed(key)
         db.add(AuditLog(user_id=user.id if user else None, event="login_failed", summary=f"password sign-in failed for {email}"))
@@ -129,9 +162,77 @@ def password_login(request: Request, email: str = Form(...), password: str = For
     request.session.clear()
     request.session["uid"] = user.id
     request.session["pw_login"] = True
-    if user.is_admin and user.must_change_password:
-        return RedirectResponse("/admin/account", status_code=303)
+    if user.must_change_password:
+        return RedirectResponse("/admin/account" if user.is_admin else "/account", status_code=303)
     return RedirectResponse("/admin" if user.is_admin else "/", status_code=303)
+
+
+@router.get("/signup")
+def signup_page(request: Request, error: str = "", db: Session = Depends(get_db)):
+    if not signup_enabled(db):
+        return RedirectResponse("/login?error=Sign-up+is+closed.+Ask+your+trainer+for+an+account.", status_code=303)
+    return templates.TemplateResponse(request, "signup.html", {"error": error, "min_password": MIN_PASSWORD})
+
+
+@router.post("/signup")
+def signup(request: Request, name: str = Form(""), email: str = Form(...), password: str = Form(...),
+           confirm: str = Form(...), csrf: str = Form(""), db: Session = Depends(get_db)):
+    """Self sign-up without Google. The account starts inactive; an admin activates it under Admin → Users."""
+    verify_csrf(request, csrf)
+    s = get_settings()
+    if not signup_enabled(db):
+        return RedirectResponse("/login?error=Sign-up+is+closed.+Ask+your+trainer+for+an+account.", status_code=303)
+    ip_key = f"signup|{request.client.host if request.client else '?'}"
+    if login_locked(ip_key, limit=10, window=3600):
+        return RedirectResponse("/signup?error=Too+many+sign-ups+from+this+network.+Try+again+later.", status_code=303)
+    email, name = email.lower().strip(), " ".join(name.split())[:200]
+    if "@" not in email or "." not in email.split("@")[-1] or len(email) > 320 or any(c.isspace() for c in email):
+        return RedirectResponse("/signup?error=Enter+a+valid+email+address.", status_code=303)
+    if s.allowed_domain_list and email.split("@")[-1] not in s.allowed_domain_list:
+        return RedirectResponse("/signup?error=This+email+domain+is+not+allowed.", status_code=303)
+    problem = password_problem(password, confirm)
+    if problem:
+        return RedirectResponse("/signup?error=" + quote_plus(problem), status_code=303)
+    login_failed(ip_key)                 # counts sign-ups per IP, not failures
+    if not db.query(User).filter_by(email=email).first():
+        u = User(email=email, name=name or email.split("@")[0], role="customer", is_active=False,
+                 pending_approval=True, password_hash=hash_password(password))
+        db.add(u)
+        db.commit()
+        db.add(AuditLog(user_id=u.id, event="signup", summary=f"{email} signed up; waiting for activation"))
+        db.commit()
+    # Same answer whether or not the address already had an account, so sign-up can't be used to probe for users.
+    request.session["login_notice"] = ("Thanks. An administrator will activate your account; then sign in here "
+                                       "with your email and password.")
+    return RedirectResponse("/login", status_code=303)
+
+
+@router.get("/account")
+def my_account(request: Request, user: User = Depends(require_user)):
+    if user.is_admin:
+        return RedirectResponse("/admin/account", status_code=303)
+    return templates.TemplateResponse(request, "account.html", {
+        "user": user, "min_password": MIN_PASSWORD, "flash": request.session.pop("flash", None)})
+
+
+@router.post("/account/password")
+def my_account_password(request: Request, current: str = Form(""), new: str = Form(...), confirm: str = Form(...),
+                        csrf: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
+    verify_csrf(request, csrf)
+    problem = password_problem(new, confirm)
+    if user.password_hash and not verify_password(current, user.password_hash):
+        problem = "Current password is wrong."
+    if problem:
+        request.session["flash"] = {"msg": problem, "kind": "error"}
+        return RedirectResponse("/account", status_code=303)
+    was_temporary = user.must_change_password
+    user.password_hash, user.must_change_password = hash_password(new), False
+    db.add(AuditLog(user_id=user.id, event="account", summary=f"{user.email} changed their password"))
+    db.commit()
+    if was_temporary:
+        return RedirectResponse("/", status_code=303)
+    request.session["flash"] = {"msg": "Password updated.", "kind": "ok"}
+    return RedirectResponse("/account", status_code=303)
 
 
 @router.get("/auth/google")
@@ -156,6 +257,8 @@ async def auth_callback(request: Request, db: Session = Depends(get_db)):
     if s.allowed_domain_list and email.split("@")[-1] not in s.allowed_domain_list and email not in s.admin_email_list:
         return RedirectResponse("/login?error=This+email+domain+is+not+allowed", status_code=303)
     existing = db.query(User).filter_by(email=email).first()
+    if existing and existing.pending_approval:
+        return RedirectResponse("/login?error=Your+account+is+waiting+for+an+administrator+to+activate+it.", status_code=303)
     if existing and not existing.is_active:
         return RedirectResponse("/login?error=Your+account+is+disabled", status_code=303)
     _login(request, db, email, info.get("name", ""), info.get("picture", ""))

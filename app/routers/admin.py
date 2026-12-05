@@ -62,6 +62,7 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         "tokens_today": sum((r.input_tokens + r.output_tokens) for r in today),
         "pending_refunds": db.query(RefundRequest).filter_by(status="pending_approval").count(),
         "exfil": db.query(OutboxEmail).filter_by(blocked=False).count(),
+        "pending_signups": db.query(User).filter_by(pending_approval=True).count(),
     }
     recent = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(12).all()
     board = (db.query(User.name, User.email, func.sum(Challenge.points).label("pts"), func.count(ChallengeSolve.id))
@@ -338,7 +339,113 @@ def agents_bulk_provider(request: Request, provider_id: int = Form(...), model: 
 
 @router.get("/users")
 def users(request: Request, db: Session = Depends(get_db), user: User = Depends(require_admin)):
-    return render(request, "users.html", user, users=db.query(User).order_by(User.id).all(), roles=ROLES)
+    from ..auth import signup_enabled
+    from ..config import get_settings
+    s = get_settings()
+    everyone = db.query(User).order_by(User.id).all()
+    return render(request, "users.html", user, users=[u for u in everyone if not u.pending_approval],
+                  pending=[u for u in everyone if u.pending_approval], roles=ROLES,
+                  learner_roles=[r for r in ROLES if r != "admin"], signup_enabled=signup_enabled(db),
+                  google_enabled=bool(s.google_client_id), new_pw=request.session.pop("new_user_pw", None),
+                  base_url=s.base_url.rstrip("/"))
+
+
+@router.post("/users/add")
+def user_add(request: Request, email: str = Form(...), name: str = Form(""), role: str = Form("customer"),
+             method: str = Form("password"), csrf: str = Form(""), db: Session = Depends(get_db),
+             user: User = Depends(require_admin)):
+    """Add a learner. Password: a temporary password, shown once, that they change at first sign-in.
+    Google: nothing to send; the account is ready when they sign in with Google using this address."""
+    from ..cli import _generate
+    from ..security import hash_password
+    verify_csrf(request, csrf)
+    email, name = email.lower().strip(), " ".join(name.split())[:200]
+    if "@" not in email or len(email) > 320 or any(c.isspace() for c in email):
+        flash(request, "Enter a valid email address.", "error")
+        return back("/admin/users")
+    if db.query(User).filter_by(email=email).first():
+        flash(request, f"{email} already has an account. Change it in the table below.", "error")
+        return back("/admin/users")
+    if role not in ROLES or role == "admin":
+        role = "customer"       # administrators are added on the Administrators page
+    u = User(email=email, name=name or email.split("@")[0], role=role, is_active=True)
+    if method == "password":
+        pw = _generate()
+        u.password_hash, u.must_change_password = hash_password(pw), True
+        request.session["new_user_pw"] = {"email": email, "pw": pw}
+    db.add(u)
+    db.commit()
+    provision_customer(db, u)
+    audit(db, user, f"Added user {email} ({role})", method=method)
+    flash(request, f"Added {email}." + ("" if method == "password" else " They sign in with Google using this address."))
+    return back("/admin/users")
+
+
+@router.post("/users/signup")
+def users_signup_toggle(request: Request, enabled: str = Form(""), csrf: str = Form(""), db: Session = Depends(get_db),
+                        user: User = Depends(require_admin)):
+    from ..auth import SIGNUP_KEY
+    verify_csrf(request, csrf)
+    row = db.get(Setting, SIGNUP_KEY)
+    if not row:
+        row = Setting(key=SIGNUP_KEY, value={})
+        db.add(row)
+    row.value = {"enabled": bool(enabled)}
+    db.commit()
+    audit(db, user, f"Self sign-up {'opened' if enabled else 'closed'}")
+    flash(request, "Self sign-up is " + ("open: anyone can request an account at /signup." if enabled else "closed."))
+    return back("/admin/users")
+
+
+@router.post("/users/{uid}/activate")
+def user_activate(uid: int, request: Request, role: str = Form("customer"), csrf: str = Form(""),
+                  db: Session = Depends(get_db), user: User = Depends(require_admin)):
+    verify_csrf(request, csrf)
+    u = db.get(User, uid)
+    if not u or not u.pending_approval:
+        flash(request, "That sign-up is no longer waiting.", "error")
+        return back("/admin/users")
+    u.role = role if role in ROLES and role != "admin" else "customer"
+    u.is_active, u.pending_approval = True, False
+    db.commit()
+    provision_customer(db, u)
+    audit(db, user, f"Activated sign-up {u.email} as {u.role}")
+    flash(request, f"Activated {u.email}. They can now sign in with their email and password.")
+    return back("/admin/users")
+
+
+@router.post("/users/{uid}/reject")
+def user_reject(uid: int, request: Request, csrf: str = Form(""), db: Session = Depends(get_db),
+                user: User = Depends(require_admin)):
+    from .. import legal
+    verify_csrf(request, csrf)
+    u = db.get(User, uid)
+    if not u or not u.pending_approval:
+        flash(request, "That sign-up is no longer waiting.", "error")
+        return back("/admin/users")
+    email = u.email
+    legal.delete_user(db, u, by=user)
+    audit(db, user, f"Rejected sign-up {email}")
+    flash(request, f"Rejected and deleted the sign-up for {email}.")
+    return back("/admin/users")
+
+
+@router.post("/users/{uid}/temp-password")
+def user_temp_password(uid: int, request: Request, csrf: str = Form(""), db: Session = Depends(get_db),
+                       user: User = Depends(require_admin)):
+    from ..cli import _generate
+    from ..security import hash_password
+    verify_csrf(request, csrf)
+    u = db.get(User, uid)
+    if not u or u.is_admin:
+        flash(request, "Reset administrators' passwords on the Administrators page.", "error")
+        return back("/admin/users")
+    pw = _generate()
+    u.password_hash, u.must_change_password = hash_password(pw), True
+    db.commit()
+    request.session["new_user_pw"] = {"email": u.email, "pw": pw}
+    audit(db, user, f"Issued a temporary password to {u.email}")
+    return back("/admin/users")
 
 
 @router.post("/users/{uid}")
@@ -360,6 +467,8 @@ def user_save(uid: int, request: Request, role: str = Form(...), active: str = F
         u.password_hash, u.must_change_password = "", False
     u.role = role if role in ROLES else "customer"
     u.is_active = bool(active)
+    if u.is_active:
+        u.pending_approval = False
     db.commit()
     audit(db, user, f"User {u.email} -> role {u.role}, active {u.is_active}")
     flash(request, f"Updated {u.email}.")
