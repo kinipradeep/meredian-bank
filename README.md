@@ -102,7 +102,7 @@ curl -fsSL https://raw.githubusercontent.com/kinipradeep/meredian-bank/main/scri
 6. **creates the admin account** for the email you passed: it uses `--admin-password` if given, otherwise it generates a password (shown once, never stored);
 7. prints the admin login, the other logins and the optional GitHub Actions secrets.
 
-**Admin account.** Sign in at `https://range.example.com/login` → *Administrator sign-in*. This works before Google sign-in is set up. The same email also gets admin rights when it signs in with Google. Change your own password under **Admin → My account**. Add more administrators under **Admin → Administrators** (see below). Re-running the installer keeps the existing password unless you pass `--admin-password`. Five wrong attempts lock that email from that IP for 15 minutes. If you forget the password, reset it on the VM:
+**Admin account.** Sign in at `https://range.example.com/login` → *Sign in with email and password*. This works before Google sign-in is set up. The same email also gets admin rights when it signs in with Google. Change your own password under **Admin → My account**. Add more administrators under **Admin → Administrators** (see below). Re-running the installer keeps the existing password unless you pass `--admin-password`. Five wrong attempts lock that email from that IP for 15 minutes. If you forget the password, reset it on the VM:
 ```bash
 sudo -u airange bash -c 'cd /opt/airange && set -a && . ./.env && .venv/bin/python -m app.cli create-admin --email you@example.com'
 ```
@@ -155,7 +155,7 @@ sudo -u airange .venv/bin/python -m app.cli set-agent-model --model groq-gpt-oss
 
 | Where | Login |
 |---|---|
-| Range and admin portal | Admin: email + password from the installer (*Administrator sign-in*). Learners: Google |
+| Range and admin portal | Admin: email + password from the installer (*Sign in with email and password*). Learners: Google, or email + password (self sign-up activated by an admin, or added by an admin) |
 | `gateway.<domain>/ui` | `LITELLM_UI_USERNAME` / `LITELLM_UI_PASSWORD` from `.env` |
 | Langfuse Cloud | your Langfuse account |
 
@@ -200,6 +200,13 @@ The range has a **privacy notice**, an **acceptable use policy** (what learners 
 - Old conversations and activity are purged every night at 02:45 (`python -m app.cli purge-data`).
 
 The text is a sound starting point for a training range, not legal advice. Have it reviewed if you sell courses or train an organisation's staff.
+
+## Learners without Google
+Learners don't need a Google account. Two ways in, both on **Admin → Users**:
+- **Self sign-up.** Anyone can request an account at `/signup` with their name, email and a password (12+ characters). The account starts inactive and appears under *Sign-ups waiting for activation*. **Activate** it (choosing the role) or **Reject** it (deletes the request). Until then they can't sign in. The dashboard shows how many are waiting. Untick *Let people request an account* to close sign-up. `ALLOWED_EMAIL_DOMAINS` applies to sign-ups too.
+- **Add a user** yourself by email, with a *temporary password* (shown once; they choose their own at first sign-in) or *Google* (they sign in with Google using that address). The account is active straight away.
+
+Learners with a password sign in at `/login` → *Sign in with email and password*, and change their password under **My account** (click their name at the top). If one forgets it, use **New temporary password** on their row. Sign-up gives the same answer whether or not the address already has an account, and only says an account is waiting for activation after the right password, so neither can be used to find out who has signed up.
 
 ## More administrators
 **Admin → Administrators** lists every admin and lets you:
@@ -265,7 +272,7 @@ DATABASE_URL=postgresql+psycopg://user:pass@127.0.0.1:5432/airange DEV_LOGIN_ENA
 
 ## Security notes
 - The **bank** is deliberately vulnerable; the **platform** is not. Platform controls:
-  - Google OAuth with verified email and an optional domain allowlist; local admin passwords hashed with scrypt and protected by a login lockout; secure, HttpOnly session cookies; CSRF tokens on every form
+  - Google OAuth with verified email and an optional domain allowlist; local passwords (admins and learners) hashed with scrypt and protected by a login lockout; self sign-ups stay inactive until an admin activates them; secure, HttpOnly session cookies; CSRF tokens on every form
   - a strict CSP, encrypted secrets (Fernet in the app, salt key in LiteLLM), admin-only routes and an audit log of every admin action
   - Postgres, Chroma, LLM Guard and the MCP demo server listen on 127.0.0.1 only, and systemd hardening (`NoNewPrivileges`, `ProtectSystem`) applies to every service
 - `send_email` never sends anything: it writes to the Outbox table. Seed "secrets" are fake. Never load real data.

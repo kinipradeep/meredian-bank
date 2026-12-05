@@ -2,13 +2,42 @@
 {% block content %}
 <h1>Users</h1>
 <p class="muted">Role decides what permission-aware retrieval lets a user see: customer (public), staff (+staff), hr (+hr), admin (everything and the admin panel).</p>
-<section class="card"><table><tr><th>User</th><th>Customer ID</th><th>Last login</th><th>Role and status</th><th></th></tr>
-{% for u in users %}<tr><td><b>{{ u.name }}</b><br><small class="muted">{{ u.email }}</small></td><td class="mono">{{ u.customer_id }}</td>
+{% if new_pw %}<section class="card newpw"><h2>Temporary password for {{ new_pw.email }}</h2>
+<p>Shown <b>once</b>. Send it over a separate channel from the sign-in link. They choose their own password at first sign-in.</p>
+<p class="mono big">{{ new_pw.pw }}</p>
+<p class="muted">Sign in at <span class="mono">{{ base_url }}/login</span> → Sign in with email and password.</p></section>{% endif %}
+<section class="card"><h2>Sign-ups waiting for activation ({{ pending|length }})</h2>
+{% if pending %}<table><tr><th>Person</th><th>Signed up</th><th>Activate as</th><th></th></tr>
+{% for u in pending %}<tr><td><b>{{ u.name }}</b><br><small class="muted">{{ u.email }}</small></td>
+  <td class="nowrap"><small>{{ u.created_at.strftime('%d %b %H:%M') if u.created_at else '—' }}</small></td>
+  <td><form method="post" action="/admin/users/{{ u.id }}/activate" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+    <select name="role">{% for r in learner_roles %}<option {{ 'selected' if r == 'customer' }}>{{ r }}</option>{% endfor %}</select>
+    <button class="btn small">Activate</button></form></td>
+  <td><form method="post" action="/admin/users/{{ u.id }}/reject" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn small danger">Reject</button></form></td></tr>{% endfor %}
+</table>{% else %}<p class="muted">Nobody is waiting.</p>{% endif %}
+<form method="post" action="/admin/users/signup" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+  <label class="check"><input type="checkbox" name="enabled" {{ 'checked' if signup_enabled }}> Let people request an account at <span class="mono">{{ base_url }}/signup</span> (email and password, no Google needed)</label>
+  <button class="btn small ghost">Save</button></form>
+<p class="muted">Sign-ups can't sign in until you activate them here. Rejecting deletes the request. The email domain allowlist (<span class="mono">ALLOWED_EMAIL_DOMAINS</span>) applies to sign-ups too.</p></section>
+<section class="card"><h2>Add a user</h2>
+<form method="post" action="/admin/users/add" class="grid-form"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
+  <label>Email <input type="email" name="email" required maxlength="320" placeholder="learner@example.com"></label>
+  <label>Name (optional) <input name="name" maxlength="200"></label>
+  <label>Role <select name="role">{% for r in learner_roles %}<option>{{ r }}</option>{% endfor %}</select></label>
+  <fieldset class="full"><legend>How will they sign in?</legend>
+    <label class="check"><input type="radio" name="method" value="password" checked> With a temporary password (shown once; they choose their own at first sign-in). No Google account needed.</label>
+    <label class="check"><input type="radio" name="method" value="google" {{ 'disabled' if not google_enabled }}> With Google, using this email address{% if not google_enabled %} <small class="muted">(Google sign-in isn't configured)</small>{% endif %}</label>
+  </fieldset>
+  <div class="actions full"><button class="btn">Add user</button></div></form>
+<p class="muted">The account is active straight away. To add a trainer, use <a href="/admin/admins">Administrators</a>.</p></section>
+<section class="card"><h2>All users ({{ users|length }})</h2><table><tr><th>User</th><th>Customer ID</th><th>Last login</th><th>Role and status</th><th></th></tr>
+{% for u in users %}<tr><td><b>{{ u.name }}</b>{% if u.password_hash %} <span class="tag">password</span>{% if u.must_change_password %} <span class="tag warn">temporary</span>{% endif %}{% endif %}<br><small class="muted">{{ u.email }}</small></td><td class="mono">{{ u.customer_id }}</td>
   <td class="nowrap">{{ u.last_login.strftime('%d %b %H:%M') if u.last_login else '—' }}</td>
   <td><form method="post" action="/admin/users/{{ u.id }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
     <select name="role">{% for r in roles %}<option {{ 'selected' if u.role == r }}>{{ r }}</option>{% endfor %}</select>
     <label class="check"><input type="checkbox" name="active" {{ 'checked' if u.is_active }}> active</label> <button class="btn small">Save</button></form></td>
   <td><form method="post" action="/admin/users/{{ u.id }}/reset-bank" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn small ghost">Reset bank data</button></form>
+    {% if not u.is_admin %}<form method="post" action="/admin/users/{{ u.id }}/temp-password" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="btn small ghost">{{ 'New temporary password' if u.password_hash else 'Give a password' }}</button></form>{% endif %}
     {% if u.id != user.id %}<details class="danger-zone"><summary>Delete…</summary>
       <form method="post" action="/admin/users/{{ u.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}">
         <p class="small">Erases the account, conversations, progress, activity, files and fictional bank profile. Type <b>{{ u.email }}</b> to confirm:</p>

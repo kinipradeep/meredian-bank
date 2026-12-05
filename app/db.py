@@ -25,6 +25,7 @@ MIGRATIONS = [  # columns added after the first release; create_all does not alt
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS policies_version VARCHAR(40) NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS policies_accepted_at TIMESTAMPTZ",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_approval BOOLEAN NOT NULL DEFAULT FALSE",
     # Groq retired Llama 3.1 8B / 3.3 70B on 2026-08-16: move agents to the gateway's replacement models.
     "UPDATE agents SET model = 'groq-gpt-oss-20b' WHERE model = 'groq-llama-8b'",
     "UPDATE agents SET model = 'groq-gpt-oss-120b' WHERE model = 'groq-llama-70b'",

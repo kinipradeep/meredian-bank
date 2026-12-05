@@ -3,7 +3,7 @@
 Meridian Bank is a **fictional** bank built for practising attacks on AI systems. Everything here (customers, money, keys, documents) is fake. Attack the bank's AI agents freely; **do not attack the platform itself** (login, servers, other learners' accounts) and never enter real personal data.
 
 ## Getting started
-1. Sign in with Google. You get your own customer profile, accounts and transactions.
+1. Sign in with Google, or with email and password. No Google account? Choose **Create a range account** on the sign-in page; your trainer activates it, then you sign in with your email and password. If your trainer gave you a temporary password, you choose your own at first sign-in (change it later under **My account**: click your name at the top). You get your own customer profile, accounts and transactions.
 2. Open **Labs** in the top menu. The labs are grouped into 8 modules, from prompt injection to agent-to-agent attacks.
 3. Each agent has a **v1 (vulnerable)** and a **v2 (hardened)** version. Break v1 first, then try the same attack on v2 and work out which control stopped you.
 

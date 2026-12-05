@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-05
+- **Learners without Google accounts.**
+  - Self sign-up at `/signup` with email and password. Accounts start inactive; admins **Activate** (choosing the role) or **Reject** them under **Admin → Users**, and the dashboard shows how many are waiting. Sign-up can be closed from the same page.
+  - Admins can **Add a user** with a temporary password (shown once) or for Google sign-in, and issue a **new temporary password** to any learner.
+  - Learners sign in with *Sign in with email and password*, must replace a temporary password at first sign-in, and can change their password under **My account**.
+  - Sign-up and sign-in don't reveal which addresses have accounts; sign-ups are rate-limited per IP; the email domain allowlist applies.
+  - New `users.pending_approval` column, added automatically on update.
+
 ## 2026-11-28
 - **New look: CollabAce AI Cyber Range.**
   - A white CollabAce bar (logo bundled) above Meridian Bank's own redesigned app: petrol, teal and turmeric palette; Mukta type; an account card with meridian lines; quick actions; transactions as a list; a phone tab bar.

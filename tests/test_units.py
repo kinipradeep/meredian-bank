@@ -133,6 +133,14 @@ def test_password_hashing_and_lockout():
     assert not login_locked(key)
 
 
+def test_password_rules_for_sign_up_and_account():
+    from app.auth import MIN_PASSWORD, password_problem
+    assert password_problem("a" * MIN_PASSWORD, "a" * MIN_PASSWORD) == ""
+    assert "match" in password_problem("a" * MIN_PASSWORD, "b" * MIN_PASSWORD)
+    assert "least" in password_problem("short", "short")
+    assert "most" in password_problem("a" * 300, "a" * 300)
+
+
 # ---- MeriDrive
 
 def _drive(path):

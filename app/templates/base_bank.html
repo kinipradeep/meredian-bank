@@ -23,7 +23,7 @@
   </nav>
   <div class="range-user">
     {% if user.picture %}<img src="{{ user.picture }}" alt="" class="avatar">{% else %}<span class="avatar initials" aria-hidden="true">{{ (user.name or user.email)[:1]|upper }}</span>{% endif %}
-    <span class="uname">{{ user.name or user.email }}<small>{{ user.customer_id }} · {{ user.role }}</small></span>
+    <a class="uname" href="/account" title="My account">{{ user.name or user.email }}<small>{{ user.customer_id }} · {{ user.role }}</small></a>
     <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf_token(request) }}"><button class="linkbtn">Sign out</button></form>
   </div>
   {% endif %}

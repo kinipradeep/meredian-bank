@@ -32,7 +32,7 @@ h2 { font-size:19px; font-weight:700; margin:0 0 12px; } h3 { font-weight:700; m
 .range-nav a:hover { background:var(--soft); }
 .range-nav .range-admin { border:1px solid var(--line); }
 .range-user { display:flex; align-items:center; gap:10px; }
-.range-user .uname { display:flex; flex-direction:column; font-size:14px; line-height:1.2; font-weight:600; }
+.range-user .uname { display:flex; flex-direction:column; font-size:14px; line-height:1.2; font-weight:600; color:inherit; text-decoration:none; }
 .range-user small { color:var(--muted); font-weight:400; }
 .avatar { width:32px; height:32px; border-radius:50%; object-fit:cover; }
 .avatar.initials { display:inline-grid; place-items:center; background:var(--petrol); color:#fff; font-weight:700; }
